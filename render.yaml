@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: overswarm-api
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: 20.10.0
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: overswarm-postgres
+          property: connectionString
+
+databases:
+  - name: overswarm-postgres
+    plan: free
+    databaseName: overswarm_db
+    user: overswarm_user
