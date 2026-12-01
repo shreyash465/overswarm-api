@@ -184,7 +184,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
         <div class="user-card">
           <div class="u-top">
             <div class="u-name">🎖️ \${u.username} <span style="opacity:.7;font-size:12px;">(\${u.email || ''})</span></div>
-            <span class="pill">Stage \${u.level || 1} (Max \${maxLvl}/20)</span>
+            <span class="pill">Stage \${u.level || 1} (Max \${maxLvl}/1000)</span>
           </div>
           <div class="u-meta">
             <span class="pill">🪙 \${u.coins || 0} Coins</span>
@@ -194,9 +194,10 @@ const ADMIN_HTML = `<!DOCTYPE html>
             \${(u.pendingGifts && u.pendingGifts.length) ? \`<span class="pill" style="border-color:#4ade80;color:#86efac;">🎁 \${u.pendingGifts.length} Pending</span>\` : ''}
           </div>
           <div class="quick-btns">
-            <button class="gold" onclick="grant('\${u.username}', {addCoins:250, message:'+250 Free Coins from Aenrox!'})">+250 🪙</button>
-            <button class="gold" onclick="grant('\${u.username}', {addCoins:1000, message:'+1000 VIP Coins from Aenrox!'})">+1000 🪙</button>
-            <button class="green" onclick="grant('\${u.username}', {setMaxUnlocked:20, message:'All 20 Stages Unlocked by Admin!'})">Unlock Lv 20</button>
+            <button class="gold" onclick="grant('\${u.username}', {addCoins:1000, message:'+1000 VIP Coins from Aenrox!'})">+1,000 🪙</button>
+            <button class="gold" onclick="grant('\${u.username}', {addCoins:10000, message:'+10,000 Mega Coins from Aenrox!'})">+10,000 🪙</button>
+            <button class="green" onclick="grant('\${u.username}', {setMaxUnlocked:100, message:'Stages 1-100 Unlocked by Admin!'})">Unlock Lv 100</button>
+            <button class="green" onclick="grant('\${u.username}', {setMaxUnlocked:1000, message:'All 1,000 Stages Unlocked by Admin!'})">Unlock Lv 1000</button>
             <button class="dark" onclick="resetPwd('\${u.username}')">Reset Pass</button>
           </div>
         </div>\`;

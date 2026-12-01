@@ -54,8 +54,8 @@ async function bootstrap() {
       slot        INT DEFAULT 0,
       level       INT DEFAULT 1,
       world       INT DEFAULT 0,
-      coins       INT DEFAULT 0,
-      xp          INT DEFAULT 0,
+      coins       BIGINT DEFAULT 0,
+      xp          BIGINT DEFAULT 0,
       squad_size  INT DEFAULT 1,
       weapon_tier INT DEFAULT 0,
       upgrades    JSONB DEFAULT '{}',
@@ -65,15 +65,20 @@ async function bootstrap() {
       UNIQUE(user_id, slot)
     );
     ALTER TABLE overswarm_saves ADD COLUMN IF NOT EXISTS gifts JSONB DEFAULT '[]';
+    ALTER TABLE overswarm_saves ALTER COLUMN coins TYPE BIGINT;
+    ALTER TABLE overswarm_saves ALTER COLUMN xp TYPE BIGINT;
     CREATE TABLE IF NOT EXISTS overswarm_leaderboard (
       id          SERIAL PRIMARY KEY,
       user_id     INT UNIQUE REFERENCES overswarm_users(id) ON DELETE CASCADE,
       username    VARCHAR(32) NOT NULL,
-      score       INT DEFAULT 0,
+      score       BIGINT DEFAULT 0,
       max_level   INT DEFAULT 1,
       max_world   INT DEFAULT 0,
+      squad_size  INT DEFAULT 1,
       updated_at  TIMESTAMPTZ DEFAULT NOW()
     );
+    ALTER TABLE overswarm_leaderboard ADD COLUMN IF NOT EXISTS squad_size INT DEFAULT 1;
+    ALTER TABLE overswarm_leaderboard ALTER COLUMN score TYPE BIGINT;
     CREATE INDEX IF NOT EXISTS idx_overswarm_lb_score ON overswarm_leaderboard(score DESC);
   `);
   console.log('✅  overswarm_db tables ready');
@@ -214,14 +219,15 @@ app.post('/save', auth, async (req, res) => {
         JSON.stringify(upgrades||{}), JSON.stringify(mergedStats)]);
 
     await pool.query(`
-      INSERT INTO overswarm_leaderboard (user_id, username, score, max_level, max_world, updated_at)
-      VALUES ($1,$2,$3,$4,$5,NOW())
+      INSERT INTO overswarm_leaderboard (user_id, username, score, max_level, max_world, squad_size, updated_at)
+      VALUES ($1,$2,$3,$4,$5,$6,NOW())
       ON CONFLICT (user_id) DO UPDATE SET
         score=GREATEST(overswarm_leaderboard.score,$3),
         max_level=GREATEST(overswarm_leaderboard.max_level,$4),
         max_world=GREATEST(overswarm_leaderboard.max_world,$5),
+        squad_size=GREATEST(COALESCE(overswarm_leaderboard.squad_size,1),$6),
         updated_at=NOW()
-    `, [req.user.id, req.user.username, finalCoins, mergedStats.maxUnlocked || level || 1, world||0]);
+    `, [req.user.id, req.user.username, finalCoins, mergedStats.maxUnlocked || level || 1, world||0, squad_size||1]);
 
     res.json({ save: rows[0], synced: true });
   } catch (e) {
@@ -245,7 +251,7 @@ app.get('/leaderboard', async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.query.limit) || 50, 100);
     const { rows } = await pool.query(
-      'SELECT username, score, max_level, max_world FROM overswarm_leaderboard ORDER BY score DESC LIMIT $1', [limit]
+      'SELECT username, score::text::bigint AS score, max_level, max_world, COALESCE(squad_size, 1) AS squad_size FROM overswarm_leaderboard ORDER BY max_level DESC, score DESC LIMIT $1', [limit]
     );
     res.json({ leaderboard: rows });
   } catch (e) { res.status(500).json({ error: 'Server error' }); }
@@ -283,7 +289,7 @@ app.post('/api/admin/users/:username/grant', requireAdmin, async (req, res) => {
     if (!rows.length) return res.status(404).json({ error: 'Player not found' });
     const uid = rows[0].id;
     const addCoins = Math.max(0, Math.floor(Number(req.body.addCoins) || 0));
-    const setMax = req.body.setMaxUnlocked ? Math.max(1, Math.min(20, Math.floor(Number(req.body.setMaxUnlocked)))) : null;
+    const setMax = req.body.setMaxUnlocked ? Math.max(1, Math.min(1000, Math.floor(Number(req.body.setMaxUnlocked)))) : null;
     const msg = String(req.body.message || 'Gift from Aenrox Studios Admin!').slice(0, 140);
     const gift = { id: `gift_${Date.now()}_${Math.random().toString(36).slice(2,6)}`, addCoins, setMaxUnlocked: setMax, message: msg, at: new Date().toISOString() };
 
@@ -332,7 +338,7 @@ app.post('/api/admin/users/:username/reset-password', requireAdmin, async (req, 
 app.get('/health', async (_req, res) => {
   try {
     const { rows } = await pool.query('SELECT COUNT(*)::int AS count FROM overswarm_users');
-    res.json({ ok: true, status: 'ok', service: 'overswarm-accounts-backend', database: 'overswarm_db', usersCount: rows[0].count, version: '2.1.0', studio: 'Aenrox Studios' });
+    res.json({ ok: true, status: 'ok', service: 'overswarm-accounts-backend', database: 'overswarm_db', usersCount: rows[0].count, version: '3.1.1', studio: 'Aenrox Studios' });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
@@ -341,7 +347,7 @@ app.get('/health', async (_req, res) => {
 app.get('/', (_req, res) => {
   res.json({
     name: 'OVERSWARM Accounts & Cloud API',
-    version: '2.1.0',
+    version: '3.1.1',
     studio: 'Aenrox Studios',
     database: 'overswarm_db (PostgreSQL)',
     endpoints: ['/auth/signup', '/auth/login', '/auth/me', '/save', '/gifts/ack', '/leaderboard', '/admin', '/health']
